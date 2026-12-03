@@ -79,15 +79,15 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           supabase functions deploy refresh-prices \
-            --remote swrpjlcnkrkzbwrmezwf \
             --no-verify-jwt \
-            --yes
+            --yes \
+            --remote=swrpjlcnkrkzbwrmezwf
 
       - name: Deploy fetch-price-history function
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           supabase functions deploy fetch-price-history \
-            --remote swrpjlcnkrkzbwrmezwf \
             --no-verify-jwt \
-            --yes
+            --yes \
+            --remote=swrpjlcnkrkzbwrmezwf
