@@ -12,7 +12,7 @@ import {
 import { supabase } from '../lib/supabase'
 import { Dividend } from '../types'
 
-const COLORS = ['#57534E', '#78716C', '#A83232', '#8B6914', '#2D6A4F', '#4A5568', '#92400E']
+const COLORS = ['#000080', '#800080', '#008080', '#808000', '#008000', '#800000', '#808080']
 
 const formatPLN = (v: number) =>
   new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' }).format(v)
@@ -160,7 +160,7 @@ function Dividends() {
                   width={50}
                 />
                 <Tooltip
-                  contentStyle={{ backgroundColor: 'rgb(var(--c-surface))', border: '1px dotted rgb(var(--c-line))', borderRadius: '2px', color: 'rgb(var(--c-ink))', boxShadow: 'none', fontFamily: 'IBM Plex Mono, monospace' }}
+                  contentStyle={{ backgroundColor: 'rgb(var(--c-surface))', border: '1px dotted rgb(var(--c-line))', borderRadius: '2px', color: 'rgb(var(--c-ink))', boxShadow: 'none', fontFamily: 'monospace' }}
                   formatter={(v: number) => [formatPLN(v), 'Dywidendy']}
                   labelStyle={{ color: 'rgb(var(--c-stone-500))', marginBottom: 4 }}
                 />

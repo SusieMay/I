@@ -5,6 +5,7 @@ import type { ChartPoint, TradeMarker, TimeRange, ScaleType } from './PortfolioL
 import Summary from './Summary'
 import AssetTable from './AssetTable'
 import ErrorBoundary from './ErrorBoundary'
+import { AppWindow, MenuBar, type MenuDef } from './Win95'
 
 // Code splitting: ciężkie komponenty (recharts ~575 kB) i zawartość zakładek
 // ładowane leniwie, aby zmniejszyć początkowy bundle.
@@ -17,40 +18,38 @@ const RealizedProfit = lazy(() => import('./RealizedProfit'))
 const TransactionHistory = lazy(() => import('./TransactionHistory'))
 import { FxRates, fxRateFor, krwPlnFromUsdRates, toPLN as convertToPLN, formatQuantity } from '../lib/currency'
 import { fetchFxHistory, FxHistory } from '../lib/fxHistory'
-import { useSettings, TranslationKey, Theme, Language, Currency } from '../lib/settings'
+import { onParentRefresh } from '../lib/sso'
+import { useSettings, TranslationKey, Language, Currency } from '../lib/settings'
 import { calculateTWR, calculateMWR, annualizeReturn, calculateCorrelation, netCashFlowBetween, deriveCashFlows, CashFlow, PortfolioSnapshot, ValuationPoint } from '../lib/returns'
 
 interface DashboardProps {
   onLogout: () => void
+  userEmail: string | null
 }
 
 /** Placeholder wyświetlany podczas leniwego ładowania komponentów wykresów/zakładek. */
 function LazyFallback() {
   return (
-    <div className="flex items-center justify-center py-16" role="status" aria-live="polite">
-      <div className="relative w-10 h-10">
-        <div className="absolute inset-0 rounded-full border-4 border-stone-300"></div>
-        <div className="absolute inset-0 rounded-full border-4 border-stone-600 border-t-transparent animate-spin"></div>
-      </div>
-      <span className="sr-only">Ładowanie…</span>
+    <div className="boot" role="status" aria-live="polite">
+      Ładowanie…
     </div>
   )
 }
 
 type Tab = 'portfolio' | 'dividends' | 'realized' | 'history'
 
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'portfolio', label: 'Portfel', icon: 'M13 7h8m0 0v8m0-8l-8 8-4-4-6 6' },
-  { id: 'dividends', label: 'Dywidendy', icon: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
-  { id: 'realized', label: 'Zrealizowany zysk', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4' },
-  { id: 'history', label: 'Archiwum', icon: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253' },
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'portfolio', label: 'Portfel' },
+  { id: 'dividends', label: 'Dywidendy' },
+  { id: 'realized', label: 'Zrealizowany zysk' },
+  { id: 'history', label: 'Archiwum' },
 ]
 
 type FilterType = 'all' | 'stocks' | 'etfs'
 type ChartView = 'value' | 'pnl'
 
-function Dashboard({ onLogout }: DashboardProps) {
-  const { t, theme, setTheme, language, setLanguage, currency, setCurrency, formatMoney } = useSettings()
+function Dashboard({ onLogout, userEmail }: DashboardProps) {
+  const { t, language, setLanguage, currency, setCurrency, formatMoney } = useSettings()
 
   const [activeTab, setActiveTab] = useState<Tab>('portfolio')
   const [assets, setAssets] = useState<Asset[]>([])
@@ -76,21 +75,8 @@ function Dashboard({ onLogout }: DashboardProps) {
   const [showTradeMarkers, setShowTradeMarkers] = useState(true)
   const [selectedAssetTicker, setSelectedAssetTicker] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const settingsRef = useRef<HTMLDivElement>(null)
 
   const formatFull = (v: number) => formatMoney(v, { usdPln: exchangeRate, eurPln: eurRate })
-
-  useEffect(() => {
-    if (!settingsOpen) return
-    const onClick = (e: MouseEvent) => {
-      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) {
-        setSettingsOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', onClick)
-    return () => document.removeEventListener('mousedown', onClick)
-  }, [settingsOpen])
 
   // Co 5 min frontend uruchamia Supabase Edge Function, która pobiera świeże ceny
   // z Yahoo Finance, zapisuje je w bazie i aktualizuje portfolio_history.
@@ -250,6 +236,11 @@ function Dashboard({ onLogout }: DashboardProps) {
   }, [refreshPrices])
 
   const handleRefresh = () => refreshPrices(false)
+
+  // Pulpit: Start → Odśwież dane.
+  const refreshFromDesktopRef = useRef(handleRefresh)
+  refreshFromDesktopRef.current = handleRefresh
+  useEffect(() => onParentRefresh(() => { void refreshFromDesktopRef.current() }), [])
 
   const fxRates: FxRates = useMemo(
     () => ({ usdPln: exchangeRate, eurPln: eurRate, krwPln: krwRate }),
@@ -576,216 +567,110 @@ function Dashboard({ onLogout }: DashboardProps) {
     [transactions, selectedAsset]
   )
 
+  const mn = (text: string) => (
+    <>
+      <u>{text.charAt(0)}</u>
+      {text.slice(1)}
+    </>
+  )
+  const fmtClock = (d: Date) => d.toLocaleTimeString(language === 'pl' ? 'pl-PL' : 'en-US', { hour: '2-digit', minute: '2-digit' })
+  const refreshBusy = loading || refreshingPrices
+
+  const menus: MenuDef[] = [
+    {
+      id: 'file',
+      label: mn(t('menu.file')),
+      items: [
+        { type: 'item', id: 'refresh', label: t('header.refresh'), disabled: refreshBusy, onSelect: handleRefresh },
+        { type: 'separator', id: 'sep-file' },
+        { type: 'item', id: 'logout', label: t('header.logout'), onSelect: onLogout },
+      ],
+    },
+    {
+      id: 'view',
+      label: mn(t('menu.view')),
+      items: TABS.map((tab) => ({
+        type: 'item' as const,
+        id: 'tab-' + tab.id,
+        kind: 'radio' as const,
+        checked: activeTab === tab.id,
+        label: t(('tab.' + tab.id) as TranslationKey),
+        onSelect: () => setActiveTab(tab.id),
+      })),
+    },
+    {
+      id: 'settings',
+      label: mn(t('settings.title')),
+      items: [
+        ...(['pl', 'en'] as Language[]).map((id) => ({
+          type: 'item' as const,
+          id: 'lang-' + id,
+          kind: 'radio' as const,
+          checked: language === id,
+          label: `${t('settings.language')}: ${id === 'pl' ? 'Polski' : 'English'}`,
+          onSelect: () => setLanguage(id),
+        })),
+        { type: 'separator' as const, id: 'sep-settings' },
+        ...(['PLN', 'USD', 'EUR'] as Currency[]).map((id) => ({
+          type: 'item' as const,
+          id: 'cur-' + id,
+          kind: 'radio' as const,
+          checked: currency === id,
+          label: `${t('settings.currency')}: ${id}`,
+          onSelect: () => setCurrency(id),
+        })),
+      ],
+    },
+  ]
+
+  const onTabKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+    e.preventDefault()
+    const index = TABS.findIndex((tab) => tab.id === activeTab)
+    const next = TABS[(index + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]
+    setActiveTab(next.id)
+    requestAnimationFrame(() => document.getElementById('tab-' + next.id)?.focus())
+  }
+
+  const connLabel = error ? 'Błąd' : loading ? 'Ładowanie…' : refreshingPrices ? 'Odświeżanie cen…' : 'Połączono'
+  const connLed = error ? 'err' : refreshBusy ? 'warn' : 'ok'
+
   return (
-    <div className="min-h-screen bg-[#F4F3ED] text-[#33332D] font-mono">
-      {/* Header */}
-      <header className="bg-[#EAE8E0] border-b-0 sticky top-0 z-40 px-6 py-4">
-        <div className="max-w-[1600px] mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-stone-700 rounded-sm flex items-center justify-center">
-              <svg className="w-5 h-5 text-[#F4F3ED]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-              </svg>
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-[#33332D] leading-none">{t('app.title')}</h1>
-              <p className="text-xs text-stone-500 mt-0.5">
-                USD/PLN: <span className="text-stone-600">{exchangeRate.toFixed(4)}</span>
-                {' · '}
-                EUR/PLN: <span className="text-stone-600">{eurRate.toFixed(4)}</span>
-                {' · '}
-                KRW/PLN: <span className="text-stone-600">{krwRate.toFixed(6)}</span>
-                {lastUpdated && (
-                  <>
-                    {' · '}
-                    <span className="text-stone-400">
-                      {lastUpdated.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  </>
-                )}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            {/* Auto-refresh countdown */}
-            <span
-              className="flex items-center gap-1.5 text-xs font-medium py-1.5 px-2.5 rounded-sm bg-[#2D6A4F]/10 border border-dotted border-[#2D6A4F]/40 text-[#2D6A4F]"
-              title={`${t('header.autoRefresh')}${lastUpdated ? ` · ${lastUpdated.toLocaleTimeString(language === 'pl' ? 'pl-PL' : 'en-US')}` : ''}`}
-            >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-              <span className="font-mono tabular-nums">{formatCountdown(countdown)}</span>
-            </span>
-            <button
-              onClick={handleRefresh}
-              disabled={loading || refreshingPrices}
-              className="text-stone-500 hover:text-[#33332D] disabled:opacity-40 transition-colors p-2 rounded-sm hover:bg-stone-300/50"
-              aria-label={t('header.refresh')}
-              title={t('header.refresh')}
-            >
-              <svg
-                className={`w-4 h-4 ${loading || refreshingPrices ? 'animate-spin' : ''}`}
-                fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-            </button>
-            <button
-              onClick={onLogout}
-              className="text-stone-500 hover:text-[#33332D] text-sm transition-colors flex items-center gap-1.5 py-1.5 px-3 rounded-sm hover:bg-stone-300/50"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-              </svg>
-              {t('header.logout')}
-            </button>
+    <AppWindow title={t('app.title')}>
+      <MenuBar menus={menus} ariaLabel="Menu główne" />
 
-            {/* Settings (gear) */}
-            <div className="relative" ref={settingsRef}>
-              <button
-                onClick={() => setSettingsOpen(o => !o)}
-                className={`transition-colors p-2 rounded-sm hover:bg-stone-300/50 ${settingsOpen ? 'text-[#33332D] bg-stone-300/50' : 'text-stone-500 hover:text-[#33332D]'}`}
-                aria-label={t('settings.title')}
-                title={t('settings.title')}
-                aria-expanded={settingsOpen}
-              >
-                <svg className={`w-4 h-4 transition-transform ${settingsOpen ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-              </button>
+      <div className="toolbar">
+        <span className="spacer" />
+        <span className="toolbar-note" title={t('header.autoRefresh')}>
+          Auto: <span className="tabular-nums">{formatCountdown(countdown)}</span>
+        </span>
+      </div>
 
-              {settingsOpen && (
-                <div className="absolute right-0 mt-2 w-64 bg-[#EAE8E0] border border-dotted border-stone-400 rounded-sm shadow-lg z-50 p-4 space-y-4">
-                  <p className="text-sm font-bold text-[#33332D]">{t('settings.title')}</p>
-
-                  {/* Theme */}
-                  <div>
-                    <p className="text-xs font-bold text-stone-500 mb-1.5">{t('settings.theme')}</p>
-                    <div className="flex gap-1 bg-[#E5E3DA] rounded-sm p-1 border border-dotted border-stone-400">
-                      {([
-                        { id: 'light', label: t('settings.theme.light') },
-                        { id: 'dark', label: t('settings.theme.dark') },
-                      ] as { id: Theme; label: string }[]).map(opt => (
-                        <button
-                          key={opt.id}
-                          onClick={() => setTheme(opt.id)}
-                          className={`flex-1 px-2 py-1.5 rounded-sm text-xs font-medium transition-colors ${
-                            theme === opt.id ? 'bg-stone-700 text-[#F4F3ED]' : 'text-stone-500 hover:text-[#33332D]'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Language */}
-                  <div>
-                    <p className="text-xs font-bold text-stone-500 mb-1.5">{t('settings.language')}</p>
-                    <div className="flex gap-1 bg-[#E5E3DA] rounded-sm p-1 border border-dotted border-stone-400">
-                      {([
-                        { id: 'pl', label: 'Polski' },
-                        { id: 'en', label: 'English' },
-                      ] as { id: Language; label: string }[]).map(opt => (
-                        <button
-                          key={opt.id}
-                          onClick={() => setLanguage(opt.id)}
-                          className={`flex-1 px-2 py-1.5 rounded-sm text-xs font-medium transition-colors ${
-                            language === opt.id ? 'bg-stone-700 text-[#F4F3ED]' : 'text-stone-500 hover:text-[#33332D]'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Currency */}
-                  <div>
-                    <p className="text-xs font-bold text-stone-500 mb-1.5">{t('settings.currency')}</p>
-                    <div className="flex gap-1 bg-[#E5E3DA] rounded-sm p-1 border border-dotted border-stone-400">
-                      {(['PLN', 'USD', 'EUR'] as Currency[]).map(opt => (
-                        <button
-                          key={opt}
-                          onClick={() => setCurrency(opt)}
-                          className={`flex-1 px-2 py-1.5 rounded-sm text-xs font-medium font-mono transition-colors ${
-                            currency === opt ? 'bg-stone-700 text-[#F4F3ED]' : 'text-stone-500 hover:text-[#33332D]'
-                          }`}
-                        >
-                          {opt}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="perf-line max-w-[1600px] mx-auto mt-3"></div>
-
-        {/* Tabs */}
-        <div className="max-w-[1600px] mx-auto mt-3 flex gap-1">
+      <section className="tabs">
+        <menu role="tablist" aria-label="Widoki" onKeyDown={onTabKeyDown}>
           {TABS.map((tab) => (
             <button
               key={tab.id}
+              type="button"
+              role="tab"
+              id={'tab-' + tab.id}
+              aria-controls="panel-main"
+              aria-selected={activeTab === tab.id}
+              tabIndex={activeTab === tab.id ? 0 : -1}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-sm text-sm font-medium transition-colors ${
-                activeTab === tab.id
-                  ? 'bg-stone-700 text-[#F4F3ED]'
-                  : 'text-stone-500 hover:text-[#33332D] hover:bg-stone-300/50'
-              }`}
             >
-              <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={tab.icon} />
-              </svg>
-              {t(('tab.' + tab.id) as TranslationKey)}
+              <span>{t(('tab.' + tab.id) as TranslationKey)}</span>
             </button>
           ))}
-        </div>
-      </header>
+        </menu>
 
-      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-8">
-        {loading && (
-          <div className="space-y-6 animate-pulse" aria-hidden="true">
-            {/* Karty podsumowania */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="bg-[#EAE8E0] rounded-sm p-6 border border-dotted border-stone-400">
-                  <div className="h-3 w-24 bg-stone-300 rounded-sm mb-3"></div>
-                  <div className="h-6 w-32 bg-stone-300 rounded-sm"></div>
-                </div>
-              ))}
-            </div>
-            {/* Wykres */}
-            <div className="bg-[#EAE8E0] rounded-sm p-6 border border-dotted border-stone-400">
-              <div className="h-4 w-48 bg-stone-300 rounded-sm mb-4"></div>
-              <div className="h-64 w-full bg-stone-300/60 rounded-sm"></div>
-            </div>
-            {/* Tabela */}
-            <div className="bg-[#EAE8E0] rounded-sm p-6 border border-dotted border-stone-400">
-              <div className="h-4 w-40 bg-stone-300 rounded-sm mb-4"></div>
-              <div className="space-y-3">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <div key={i} className="h-8 w-full bg-stone-300/60 rounded-sm"></div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
+        <div role="tabpanel" id="panel-main" aria-labelledby={'tab-' + activeTab} className="app-panel">
+        {loading && <LazyFallback />}
 
         {error && (
-          <div className="flex items-start gap-3 bg-[#A83232]/10 border border-dotted border-[#A83232]/40 rounded-sm p-4 mb-6">
-            <svg className="w-5 h-5 text-[#A83232] flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <div>
-              <p className="text-[#A83232] font-medium text-sm">Błąd ładowania danych</p>
-              <p className="text-[#A83232]/70 text-xs mt-0.5">{error}</p>
-            </div>
-          </div>
+          <p className="dialog-error" role="alert">
+            <b>Błąd ładowania danych.</b> {error}
+          </p>
         )}
 
         {!loading && (
@@ -808,7 +693,7 @@ function Dashboard({ onLogout }: DashboardProps) {
                 {/* Filtr: Wszystkie / Akcje / ETFy */}
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-stone-500 font-medium">Widok:</span>
-                  <div className="flex gap-1 bg-[#E5E3DA] rounded-sm p-1 border border-dotted border-stone-400">
+                  <div className="chips" role="group" aria-label="Filtr widoku">
                     {([
                       { id: 'all', label: 'Wszystkie' },
                       { id: 'stocks', label: 'Akcje' },
@@ -842,7 +727,7 @@ function Dashboard({ onLogout }: DashboardProps) {
                         </p>
                       </div>
                       {/* Przełącznik Wartość / Zysk·Strata */}
-                      <div className="flex gap-1 bg-[#E5E3DA] rounded-sm p-1">
+                      <div className="chips" role="group" aria-label="Rodzaj wykresu">
                         {([
                           { id: 'value', label: 'Wartość' },
                           { id: 'pnl', label: 'Zysk / Strata' },
@@ -869,7 +754,7 @@ function Dashboard({ onLogout }: DashboardProps) {
                     </div>
                     {/* Zakres czasu + opcje wykresu */}
                     <div className="flex flex-wrap items-center gap-2 mb-4">
-                      <div className="flex gap-0.5 bg-[#E5E3DA] rounded-sm p-0.5">
+                      <div className="chips" role="group" aria-label="Zakres czasu">
                         {([
                           { id: '5d', label: '5D' },
                           { id: '1m', label: '1M' },
@@ -998,38 +883,38 @@ function Dashboard({ onLogout }: DashboardProps) {
                       </div>
                       {selectedAsset && selectedStats && (
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
-                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2">
+                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2 stat">
                             <p className="text-[10px] text-stone-500 uppercase tracking-wide">Wartość</p>
                             <p className="text-sm font-bold text-[#33332D]">{formatFull(selectedStats.valuePln)}</p>
                           </div>
-                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2">
+                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2 stat">
                             <p className="text-[10px] text-stone-500 uppercase tracking-wide">Koszt</p>
                             <p className="text-sm font-bold text-[#33332D]">{formatFull(selectedStats.costPln)}</p>
                           </div>
-                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2">
+                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2 stat">
                             <p className="text-[10px] text-stone-500 uppercase tracking-wide">Zysk / Strata</p>
                             <p className={`text-sm font-bold ${selectedStats.pnl >= 0 ? 'text-[#2D6A4F]' : 'text-[#A83232]'}`}>
                               {selectedStats.pnl >= 0 ? '+' : ''}{formatFull(selectedStats.pnl)}
                               <span className="text-[10px] ml-1">({selectedStats.pnlPct >= 0 ? '+' : ''}{selectedStats.pnlPct.toFixed(1)}%)</span>
                             </p>
                           </div>
-                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2">
+                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2 stat">
                             <p className="text-[10px] text-stone-500 uppercase tracking-wide">Udział</p>
                             <p className="text-sm font-bold text-[#33332D]">{selectedStats.weight.toFixed(1)}%</p>
                           </div>
-                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2">
+                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2 stat">
                             <p className="text-[10px] text-stone-500 uppercase tracking-wide">Cena</p>
                             <p className="text-sm font-bold text-[#33332D]">{selectedStats.currentPrice.toFixed(2)} {selectedStats.currency}</p>
                           </div>
-                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2">
+                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2 stat">
                             <p className="text-[10px] text-stone-500 uppercase tracking-wide">Śr. cena zakupu</p>
                             <p className="text-sm font-bold text-[#33332D]">{selectedAsset.average_price.toFixed(2)} {selectedStats.currency}</p>
                           </div>
-                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2">
+                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2 stat">
                             <p className="text-[10px] text-stone-500 uppercase tracking-wide">Ilość</p>
                             <p className="text-sm font-bold text-[#33332D]">{formatQuantity(selectedAsset.quantity)}</p>
                           </div>
-                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2">
+                          <div className="bg-[#E5E3DA] rounded-sm px-3 py-2 stat">
                             <p className="text-[10px] text-stone-500 uppercase tracking-wide">Typ</p>
                             <p className="text-sm font-bold text-[#33332D]">{(selectedAsset.asset_type ?? 'stock') === 'etf' ? 'ETF' : 'Akcja'}</p>
                           </div>
@@ -1103,8 +988,21 @@ function Dashboard({ onLogout }: DashboardProps) {
             )}
           </ErrorBoundary>
         )}
-      </main>
-    </div>
+        </div>
+      </section>
+
+      <footer className="status-bar" aria-label="Pasek stanu">
+        <div className="status-bar-field">
+          <span className={'led ' + connLed} />
+          {connLabel}
+        </div>
+        <div className="status-bar-field grow">{userEmail ? `Konto: ${userEmail}` : ''}</div>
+        <div className="status-bar-field rates">
+          USD/PLN {exchangeRate.toFixed(4)} · EUR/PLN {eurRate.toFixed(4)} · KRW/PLN {krwRate.toFixed(6)}
+        </div>
+        <div className="status-bar-field">{lastUpdated ? `Aktualizacja: ${fmtClock(lastUpdated)}` : 'Aktualizacja: —'}</div>
+      </footer>
+    </AppWindow>
   )
 }
 

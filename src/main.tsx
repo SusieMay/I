@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
+import './win95-app.css'
 import { SettingsProvider } from './lib/settings'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

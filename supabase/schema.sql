@@ -2,6 +2,15 @@
 -- Investment Dashboard – schemat bazy danych dla Supabase
 -- Uruchom poniższy SQL w: Supabase Dashboard → SQL Editor
 -- ============================================================
+--
+-- !!! UWAGA – BEZPIECZEŃSTWO !!!
+-- Polityki RLS w tym pliku są OTWARTE (USING (true)): każdy, kto zna publiczny klucz
+-- anon (a jest on w bundlu strony), może czytać i zmieniać dane. Ten plik tworzy tylko
+-- strukturę tabel. Zaraz po nim uruchom migrację
+--   supabase/migrations/0002_secure_all_tables.sql
+-- która zastępuje otwarte polityki regułami „tylko właściciel” (owner_id = auth.uid())
+-- dla wszystkich tabel, także `transactions`. Szczegóły: supabase/migrations/README.md.
+-- ============================================================
 
 -- Włącz rozszerzenie UUID
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";

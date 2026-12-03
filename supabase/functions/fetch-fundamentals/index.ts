@@ -1,13 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.8'
+import { corsHeadersFor, requireUser } from '../_shared/guard.ts'
 
 const YAHOO_SUMMARY_URL = 'https://query1.finance.yahoo.com/v10/finance/quoteSummary'
 const YAHOO_CHART_URL   = 'https://query1.finance.yahoo.com/v8/finance/chart'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
 
 const YF_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
 
@@ -96,6 +91,8 @@ function getSupabaseClient() {
 }
 
 Deno.serve(async (request) => {
+  const corsHeaders = corsHeadersFor(request)
+
   if (request.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
@@ -106,6 +103,9 @@ Deno.serve(async (request) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   }
+
+  const denied = await requireUser(request, corsHeaders)
+  if (denied) return denied
 
   try {
     const body = await request.json()

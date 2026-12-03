@@ -1,36 +1,47 @@
 # Migracje Supabase
 
-Pliki w tym katalogu są **przygotowawcze** — uruchamiasz je ręcznie w
-Supabase Dashboard → SQL Editor. Nie są wpięte w automatyczny deploy.
+Pliki w tym katalogu uruchamiasz **ręcznie** w Supabase Dashboard → SQL Editor.
+Nie są wpięte w automatyczny deploy (CI nie ma dostępu do bazy).
 
-## 0001_auth_and_rls.sql — prawdziwe RLS per użytkownik
+## Model bezpieczeństwa
 
-Domyślnie aplikacja używa klucza `anon` + bramki hasłem
-(`VITE_AUTH_PASSWORD`), a polityki RLS w `schema.sql` są otwarte
-(`USING (true)`). To wygodne dla jednego użytkownika, ale każdy z
-kluczem anon ma pełny dostęp do danych.
+Klucz `anon` jest **publiczny z założenia** (jest w bundlu strony i w repo). Dane chroni wyłącznie
+**RLS** – polityki `owner_id = auth.uid()`. Frontend loguje się przez Supabase Auth
+(e-mail + hasło); dawna bramka hasłem (`VITE_AUTH_PASSWORD`) została usunięta, bo hasło
+trafiało do bundla JS i niczego nie chroniło. Sekret `VITE_AUTH_PASSWORD` w GitHub Actions
+możesz skasować.
 
-Migracja `0001` przełącza bazę na RLS oparte o `auth.uid()`, czyli
-dostęp tylko do własnych wierszy.
+## 0002_secure_all_tables.sql — **uruchom to** (zastępuje 0001)
 
-### ⚠️ Zanim uruchomisz
+Obejmuje wszystkie tabele: `assets`, `portfolio_history`, `dividends`, `realized_trades`
+oraz `transactions`. Ta ostatnia **nie była objęta ani `schema.sql`, ani 0001** – przy
+publicznym kluczu anon dało się odczytać całą historię transakcji bez logowania.
 
-Ta zmiana **zablokuje działającą aplikację**, dopóki frontend nie
-loguje się przez Supabase Auth. Kolejność wdrożenia:
+Kroki:
 
-1. Włącz logowanie w aplikacji przez Supabase Auth
-   (`supabase.auth.signInWithPassword(...)` zamiast obecnej bramki
-   `VITE_AUTH_PASSWORD` w `src/components/Auth.tsx`).
-2. Utwórz konto użytkownika (Dashboard → Authentication → Users)
-   i sprawdź jego `id` (`SELECT id, email FROM auth.users;`).
-3. W pliku migracji odkomentuj sekcję `UPDATE ... SET owner_id = ...`
-   i wstaw to `id`, aby przypisać istniejące dane do konta.
-4. Uruchom całą migrację w SQL Editor.
-5. (Opcjonalnie) odkomentuj `ALTER COLUMN owner_id SET NOT NULL`.
+1. Authentication → Providers → Email → wyłącz **Allow new users to sign up**
+   i usuń obce konta z Authentication → Users.
+2. Wpisz swój e-mail w `owner_email` na początku pliku (przy jednym koncie można zostawić puste).
+3. Uruchom cały plik (jest idempotentny) i wykonaj zapytania weryfikujące z jego końca.
+4. Sprawdź jako niezalogowany (np. `curl` z kluczem anon na `/rest/v1/transactions`) – ma zwrócić `[]`
+   albo błąd uprawnień, nie dane.
 
-### Co z GitHub Actions?
+Skrypty serwerowe (`scripts/`, Edge Functions) używają `service_role`, który omija RLS,
+i zapisują `owner_id`, więc działają dalej.
 
-Skrypty w `scripts/` (backup, update_portfolio, restore) używają
-klucza `service_role`, który **omija RLS**, więc działają dalej.
-Jeśli włączysz kolumny `owner_id NOT NULL`, ustaw `owner_id` również
-w tych skryptach przy zapisie danych.
+## 0001_auth_and_rls.sql — historyczna
+
+Wcześniejsza wersja obejmująca cztery tabele (bez `transactions`). Zostawiona dla historii;
+nie uruchamiaj jej razem z 0002.
+
+## Edge Functions
+
+`refresh-prices`, `fetch-price-history`, `fetch-fundamentals` wymagają teraz **ważnego JWT
+zalogowanego użytkownika** (albo sekretu `CRON_SECRET` dla wywołań z crona) i sprawdzają
+nagłówek `Origin` (`_shared/guard.ts`). Opcjonalne sekrety funkcji:
+
+- `ALLOWED_ORIGINS` – lista dozwolonych origin po przecinku (domyślnie `https://susiemay.github.io` i localhost),
+- `CRON_SECRET` – sekret dla wywołań maszynowych (nagłówek `x-cron-secret`).
+
+Po zmianach wdróż je ponownie (workflow `deploy.yml` robi to przy pushu do `main`,
+jeśli ustawiony jest sekret `SUPABASE_ACCESS_TOKEN`).

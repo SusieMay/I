@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react'
 import {
   ResponsiveContainer,
   ComposedChart,
-  Area,
   Line,
   XAxis,
   YAxis,
@@ -173,53 +172,50 @@ function AssetPriceChart({ ticker, avgPrice, currency, startDate, endDate, trans
       )}
 
       {!loading && !error && series.length > 0 && (
+        <div className="chart-frame chart-auto">
         <ResponsiveContainer width="100%" height={260}>
           <ComposedChart data={chartData} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
-            <defs>
-              <linearGradient id="assetPriceFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={isUp ? '#2D6A4F' : '#A83232'} stopOpacity={0.25} />
-                <stop offset="100%" stopColor={isUp ? '#2D6A4F' : '#A83232'} stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="2 4" stroke="rgb(var(--c-stone-300))" vertical={false} />
+            <CartesianGrid strokeDasharray="0" stroke="#c0c0c0" />
             <XAxis
               dataKey="date"
-              tick={{ fontSize: 10, fill: 'rgb(var(--c-stone-500))' }}
+              stroke="#000"
+              tick={{ fontSize: 11, fill: '#000' }}
               minTickGap={40}
               tickFormatter={(d: string) => d.slice(2)}
             />
             <YAxis
               domain={[minY, maxY]}
-              tick={{ fontSize: 10, fill: 'rgb(var(--c-stone-500))' }}
+              stroke="#000"
+              tick={{ fontSize: 11, fill: '#000' }}
               width={52}
               tickFormatter={(v: number) => v.toFixed(0)}
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: 'rgb(var(--c-surface))',
-                border: '1px dotted rgb(var(--c-stone-500))',
-                borderRadius: '2px',
-                fontSize: '12px',
-                fontFamily: 'monospace',
+                backgroundColor: '#ffffe1',
+                border: '1px solid #000',
+                borderRadius: 0,
+                fontSize: '11px',
+                fontFamily: 'var(--font-ui)',
+                color: '#000',
               }}
               formatter={(v: number, name: string) => [formatPrice(v, currency), name]}
-              labelStyle={{ color: 'rgb(var(--c-stone-600))' }}
+              labelStyle={{ color: '#000', fontWeight: 'bold' }}
             />
             {!hasDynamicAverage && (
               <ReferenceLine
                 y={avgPrice}
-                stroke="rgb(var(--c-stone-600))"
-                strokeDasharray="4 4"
-                label={{ value: `śr. zakup ${avgPrice.toFixed(2)}`, position: 'insideTopLeft', fontSize: 10, fill: 'rgb(var(--c-stone-600))' }}
+                stroke="#800080"
+                strokeDasharray="6 3"
+                label={{ value: `śr. zakup ${avgPrice.toFixed(2)}`, position: 'insideTopLeft', fontSize: 11, fill: '#800080' }}
               />
             )}
-            <Area
-              type="monotone"
+            <Line
+              type="linear"
               dataKey="close"
               name="Cena"
-              stroke={isUp ? '#2D6A4F' : '#A83232'}
-              strokeWidth={1.75}
-              fill="url(#assetPriceFill)"
+              stroke="#000080"
+              strokeWidth={2}
               dot={false}
               isAnimationActive={false}
             />
@@ -228,9 +224,9 @@ function AssetPriceChart({ ticker, avgPrice, currency, startDate, endDate, trans
                 type="stepAfter"
                 dataKey="averagePrice"
                 name="Śr. cena zakupu"
-                stroke="rgb(var(--c-stone-600))"
-                strokeWidth={1.5}
-                strokeDasharray="4 4"
+                stroke="#800080"
+                strokeWidth={2}
+                strokeDasharray="6 3"
                 dot={false}
                 connectNulls={false}
                 isAnimationActive={false}
@@ -238,6 +234,7 @@ function AssetPriceChart({ ticker, avgPrice, currency, startDate, endDate, trans
             )}
           </ComposedChart>
         </ResponsiveContainer>
+        </div>
       )}
     </div>
   )

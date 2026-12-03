@@ -24,3 +24,6 @@ Thumbs.db
 venv/
 .venv/
 __pycache__/
+
+# Supabase CLI (lokalny stan, zawiera identyfikator projektu)
+supabase/.temp/

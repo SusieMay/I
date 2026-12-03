@@ -2,7 +2,6 @@ import React, { useMemo } from 'react'
 import {
   ResponsiveContainer,
   ComposedChart,
-  Area,
   Line,
   XAxis,
   YAxis,
@@ -145,16 +144,6 @@ function normalizeToRange(data: ChartPoint[]): ChartPoint[] {
   }))
 }
 
-/** Gradient offset so the fill is green above 0 and red below 0 */
-function getGradientOffset(data: { value: number }[]): number {
-  const values = data.map(d => d.value)
-  const max = Math.max(...values)
-  const min = Math.min(...values)
-  if (max <= 0) return 0
-  if (min >= 0) return 1
-  return max / (max - min)
-}
-
 /** Crosshair cursor – vertical + horizontal dashed lines */
 const Crosshair = (props: any) => {
   const { points, top, left, width, height } = props
@@ -166,8 +155,8 @@ const Crosshair = (props: any) => {
   const h = typeof height === 'number' ? height : 260
   return (
     <g>
-      <line x1={x} y1={t} x2={x} y2={t + h} stroke="rgb(var(--c-line))" strokeDasharray="3 3" strokeWidth={1} />
-      <line x1={l} y1={y} x2={l + w} y2={y} stroke="rgb(var(--c-line))" strokeDasharray="3 3" strokeWidth={1} />
+      <line x1={x} y1={t} x2={x} y2={t + h} stroke="#808080" strokeDasharray="2 2" strokeWidth={1} />
+      <line x1={l} y1={y} x2={l + w} y2={y} stroke="#808080" strokeDasharray="2 2" strokeWidth={1} />
     </g>
   )
 }
@@ -189,15 +178,16 @@ const CustomTooltip = ({ active, payload, label, isPercentMode, mainLabel }: any
   const sellMarkers = tradeMarkers.filter(m => m.type === 'sell')
   return (
     <div style={{
-      backgroundColor: 'rgb(var(--c-surface))',
-      border: '1px dotted rgb(var(--c-line))',
-      borderRadius: '2px',
-      padding: '8px 12px',
-      fontFamily: 'IBM Plex Mono, monospace',
-      fontSize: '12px',
+      backgroundColor: '#ffffe1',
+      border: '1px solid #000',
+      borderRadius: 0,
+      padding: '4px 8px',
+      fontFamily: 'var(--font-ui)',
+      fontSize: '11px',
+      color: '#000',
       maxWidth: 280,
     }}>
-      <p style={{ color: 'rgb(var(--c-stone-500))', marginBottom: 4 }}>{label}</p>
+      <p style={{ color: '#000', fontWeight: 'bold', marginBottom: 4 }}>{label}</p>
       {unique.map((entry: any) => {
         const value = entry.value as number
         const formatted = isPercentMode
@@ -210,13 +200,13 @@ const CustomTooltip = ({ active, payload, label, isPercentMode, mainLabel }: any
             ? 'Wpłacony kapitał'
             : mainLabel
         return (
-          <p key={entry.dataKey} style={{ color: entry.color || 'rgb(var(--c-ink))', margin: '2px 0' }}>
-            <span style={{ color: 'rgb(var(--c-stone-500))' }}>{seriesLabel}: </span>{formatted}
+          <p key={entry.dataKey} style={{ color: entry.color || '#000', margin: '2px 0' }}>
+            <span style={{ color: '#000' }}>{seriesLabel}: </span>{formatted}
           </p>
         )
       })}
       {tradeMarkers.length > 0 && (
-        <div style={{ borderTop: '1px dotted rgb(var(--c-line))', marginTop: 4, paddingTop: 4 }}>
+        <div style={{ borderTop: '1px solid #808080', marginTop: 4, paddingTop: 4 }}>
           {buyMarkers.length > 0 && (
             <>
               <p style={{ color: '#2D6A4F', fontWeight: 600, margin: '0 0 2px' }}>Kupno:</p>
@@ -269,10 +259,9 @@ function PortfolioLineChart({ data, chartType, timeRange, scaleType, showPercent
       showInvested && !hasPnl && !isPercentMode && processed.some(d => d.invested != null)
     const useLog = scaleType === 'log' && !isPercentMode && !hasPnl && processed.every(d => d.value > 0)
 
-    const lineColor = chartType === 'pnl' ? '#2D6A4F' : 'rgb(var(--c-stone-600))'
-    const lineColorDot = chartType === 'pnl' ? '#1B4332' : 'rgb(var(--c-ink))'
+    const lineColor = chartType === 'pnl' ? '#008000' : '#000080'
+    const lineColorDot = '#000000'
     const label = isPercentMode ? 'Portfel %' : hasPnl ? 'Zysk / Strata' : 'Wartość portfela'
-    const offset = (hasPnl || isPercentMode) ? getGradientOffset(processed) : 1
 
     const chartData = processed.map(item => ({
       date: formatDate(item.date),
@@ -300,7 +289,7 @@ function PortfolioLineChart({ data, chartType, timeRange, scaleType, showPercent
     }
     const yDomain = useLog ? (['auto', 'auto'] as ['auto', 'auto']) : paddedYDomain(yValues)
 
-    return { chartData, hasPnl, isPercentMode, hasBenchmarkData, hasInvestedData, useLog, lineColor, lineColorDot, label, offset, tradeIndices, yDomain }
+    return { chartData, hasPnl, isPercentMode, hasBenchmarkData, hasInvestedData, useLog, lineColor, lineColorDot, label, tradeIndices, yDomain }
   }, [data, chartType, timeRange, scaleType, showPercent, showBenchmark, showInvested, showTradeMarkers])
 
   if (!memoizedData) {
@@ -315,7 +304,7 @@ function PortfolioLineChart({ data, chartType, timeRange, scaleType, showPercent
     )
   }
 
-  const { chartData, hasPnl, isPercentMode, hasBenchmarkData, hasInvestedData, useLog, lineColor, lineColorDot, label, offset, tradeIndices, yDomain } = memoizedData
+  const { chartData, hasPnl, isPercentMode, hasBenchmarkData, hasInvestedData, useLog, lineColor, lineColorDot, label, tradeIndices, yDomain } = memoizedData
 
   // Custom dot renderer for buy/sell markers
   const renderTradeDot = (props: any) => {
@@ -324,51 +313,31 @@ function PortfolioLineChart({ data, chartType, timeRange, scaleType, showPercent
     const markers: TradeMarker[] = props?.payload?.tradeMarkers ?? []
     const hasBuy = markers.some(m => m.type === 'buy')
     const hasSell = markers.some(m => m.type === 'sell')
-    const color = hasBuy && hasSell ? '#B45309' : hasSell ? '#A83232' : '#2D6A4F'
+    const color = hasBuy && hasSell ? '#808000' : hasSell ? '#ff0000' : '#00c000'
 
     return (
       <g key={`trade-${index}`}>
-        <circle cx={cx} cy={cy} r={7} fill={color} fillOpacity={0.2} stroke="none" />
-        <circle cx={cx} cy={cy} r={4} fill={color} stroke="#fff" strokeWidth={1.5} />
+        <rect x={cx - 4} y={cy - 4} width={8} height={8} fill={color} stroke="#000" strokeWidth={1} />
       </g>
     )
   }
 
   return (
+    <div className="chart-frame chart-auto">
     <ResponsiveContainer width="100%" height={420}>
       <ComposedChart data={chartData} margin={{ top: 5, right: 10, left: 5, bottom: 5 }}>
-        <defs>
-          <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
-            {hasPnl || isPercentMode ? (
-              <>
-                <stop offset="0%" stopColor="#2D6A4F" stopOpacity={0.25} />
-                <stop offset={`${offset * 100}%`} stopColor="#2D6A4F" stopOpacity={0.04} />
-                <stop offset={`${offset * 100}%`} stopColor="#A83232" stopOpacity={0.04} />
-                <stop offset="100%" stopColor="#A83232" stopOpacity={0.25} />
-              </>
-            ) : (
-              <>
-                <stop offset="0%" stopColor={lineColor} stopOpacity={0.18} />
-                <stop offset="100%" stopColor={lineColor} stopOpacity={0.02} />
-              </>
-            )}
-          </linearGradient>
-        </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--c-stone-300))" />
-        {(hasPnl || isPercentMode) && <ReferenceLine y={0} stroke="rgb(var(--c-line))" strokeDasharray="4 4" />}
+        <CartesianGrid strokeDasharray="0" stroke="#c0c0c0" />
+        {(hasPnl || isPercentMode) && <ReferenceLine y={0} stroke="#000" strokeDasharray="4 3" />}
         <XAxis
           dataKey="date"
-          stroke="rgb(var(--c-line))"
-          tick={{ fill: 'rgb(var(--c-stone-500))', fontSize: 10 }}
-          tickLine={false}
+          stroke="#000"
+          tick={{ fill: '#000', fontSize: 11 }}
           minTickGap={28}
           interval="preserveStartEnd"
         />
         <YAxis
-          stroke="rgb(var(--c-line))"
-          tick={{ fill: 'rgb(var(--c-stone-500))', fontSize: 11 }}
-          tickLine={false}
-          axisLine={false}
+          stroke="#000"
+          tick={{ fill: '#000', fontSize: 11 }}
           tickFormatter={isPercentMode ? formatPercent : formatShort}
           width={65}
           scale={useLog ? 'log' : 'linear'}
@@ -379,54 +348,50 @@ function PortfolioLineChart({ data, chartType, timeRange, scaleType, showPercent
           cursor={<Crosshair />}
           content={<CustomTooltip isPercentMode={isPercentMode} mainLabel={label} />}
         />
-        <Area
-          type="monotone"
-          dataKey="value"
-          fill="url(#areaGradient)"
-          stroke="none"
-          baseValue="dataMin"
-          isAnimationActive={false}
-        />
         <Line
-          type="monotone"
+          type="linear"
           dataKey="value"
           stroke={lineColor}
-          strokeWidth={2.5}
+          strokeWidth={2}
+          isAnimationActive={false}
           dot={tradeIndices.length > 0 ? renderTradeDot : false}
-          activeDot={{ r: 5, fill: lineColor, stroke: lineColorDot, strokeWidth: 2 }}
+          activeDot={{ r: 4, fill: lineColor, stroke: lineColorDot, strokeWidth: 1 }}
         />
         {hasInvestedData && (
           <Line
-            type="monotone"
+            type="stepAfter"
             dataKey="invested"
-            stroke="#B45309"
-            strokeWidth={1.5}
-            strokeDasharray="5 3"
+            stroke="#800080"
+            strokeWidth={2}
+            strokeDasharray="6 3"
             dot={false}
-            activeDot={{ r: 4, fill: '#B45309', stroke: '#78350F', strokeWidth: 2 }}
+            isAnimationActive={false}
+            activeDot={{ r: 4, fill: '#800080', stroke: '#000', strokeWidth: 1 }}
           />
         )}
         {hasBenchmarkData && (
           <Line
-            type="monotone"
+            type="linear"
             dataKey="benchmark"
-            stroke="#6366F1"
-            strokeWidth={1.5}
-            strokeDasharray="5 3"
+            stroke="#008080"
+            strokeWidth={2}
+            strokeDasharray="6 3"
             dot={false}
-            activeDot={{ r: 4, fill: '#6366F1', stroke: '#4338CA', strokeWidth: 2 }}
+            isAnimationActive={false}
+            activeDot={{ r: 4, fill: '#008080', stroke: '#000', strokeWidth: 1 }}
           />
         )}
         <Brush
           dataKey="date"
           height={28}
-          stroke="rgb(var(--c-line))"
-          fill="rgb(var(--c-canvas))"
+          stroke="#000"
+          fill="#c0c0c0"
           travellerWidth={8}
           tickFormatter={() => ''}
         />
       </ComposedChart>
     </ResponsiveContainer>
+    </div>
   )
 }
 

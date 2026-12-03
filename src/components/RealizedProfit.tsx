@@ -250,7 +250,7 @@ function RealizedProfit({ exchangeRate, eurRate, krwRate = 0.003 }: { exchangeRa
                       border: '1px dotted rgb(var(--c-line))',
                       borderRadius: '2px',
                       padding: '8px 12px',
-                      fontFamily: 'IBM Plex Mono, monospace',
+                      fontFamily: 'monospace',
                       fontSize: '12px',
                     }}>
                       <p style={{ color: 'rgb(var(--c-stone-500))', marginBottom: 4 }}>{label}</p>

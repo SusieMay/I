@@ -36,6 +36,8 @@ const TRANSLATIONS = {
     'header.refresh': 'Odśwież ceny',
     'header.logout': 'Wyloguj',
     'header.autoRefresh': 'Automatyczne odświeżanie danych co 5 min',
+    'menu.file': 'Plik',
+    'menu.view': 'Widok',
     'settings.title': 'Ustawienia',
     'settings.theme': 'Motyw',
     'settings.theme.light': 'Jasny',
@@ -67,6 +69,8 @@ const TRANSLATIONS = {
     'header.refresh': 'Refresh prices',
     'header.logout': 'Log out',
     'header.autoRefresh': 'Automatic data refresh every 5 min',
+    'menu.file': 'File',
+    'menu.view': 'View',
     'settings.title': 'Settings',
     'settings.theme': 'Theme',
     'settings.theme.light': 'Light',
@@ -103,7 +107,8 @@ function loadSettings() {
     if (!raw) return { ...DEFAULTS }
     const parsed = JSON.parse(raw)
     return {
-      theme: parsed.theme === 'dark' ? 'dark' : 'light',
+      // Motyw Windows 95 jest jeden – stara wartość „dark” z localStorage jest ignorowana.
+      theme: 'light',
       language: parsed.language === 'en' ? 'en' : 'pl',
       currency: ['PLN', 'USD', 'EUR'].includes(parsed.currency) ? parsed.currency : 'PLN',
     } as typeof DEFAULTS

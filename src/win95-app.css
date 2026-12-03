@@ -1,0 +1,230 @@
+/* Dopasowanie aplikacji (React + Tailwind) do motywu Windows 95 z public/win95.css.
+ *
+ * Ten plik jest importowany PO Tailwindzie (main.tsx). Dzięki temu:
+ *  – reguły o specyficzności elementu (button, input) wygrywają z resetem „preflight”,
+ *  – klasy narzędziowe Tailwinda (px-3, text-stone-500…) nadal działają jak wcześniej,
+ *  – reguły z kwalifikatorami poniżej zamieniają „kartkowy” wygląd komponentów na fazowane
+ *    ramki Windows 95 bez przepisywania każdego komponentu.
+ */
+
+/* ── Układ okna ─────────────────────────────────────────────────── */
+
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Ekran logowania – ten sam układ co w agregatorze A. */
+.login-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--desktop-bg);
+}
+.login-screen .dialog { width: min(300px, calc(100vw - 24px)); }
+.login-form { display: flex; flex-direction: column; gap: 4px; padding: 14px 18px 16px; }
+.login-form input:not([type=checkbox]) { width: 100%; margin-bottom: 8px; }
+.login-form label.checkbox { margin: 0 0 6px; }
+.login-form .login-notice { margin: 0 0 6px; font-weight: bold; }
+.login-form .dialog-error { margin: 0 0 6px; }
+.login-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+.login-actions button { min-width: 90px; }
+.login-form.busy input,
+.login-form.busy button { pointer-events: none; }
+
+/* Pulpit bez paska zadań – aplikacja jest samodzielną stroną lub oknem w agregatorze */
+.desktop { inset: 0; padding: 12px; }
+#app-window { max-width: 1600px; }
+
+/* Praca wewnątrz pulpitu-agregatora (ramka): bez własnego paska tytułu i obramowania */
+.in-frame .desktop { padding: 0; background: var(--window-bg); }
+.in-frame #app-window {
+  max-width: none;
+  min-height: 100%;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.in-frame #app-window > .title-bar { display: none; }
+.in-frame .window-body { margin-top: 0; padding: 4px; }
+.in-frame .modal-backdrop { background: rgba(0, 0, 0, .15); }
+
+.app-body { padding: 0 2px 2px; }
+.in-frame .app-body { padding: 4px; }
+
+.boot {
+  margin: 40px auto;
+  width: max-content;
+  padding: 10px 24px;
+  background: var(--window-bg);
+  border: 1px solid var(--dark);
+  border-bottom-color: var(--lightest);
+  border-right-color: var(--lightest);
+  box-shadow: inset 1px 1px 0 var(--darkest), inset -1px -1px 0 var(--light);
+}
+
+/* Kafelki podsumowania (jak w BTC Portfolio), sześć sztuk: 3 kolumny → 2 → 1 */
+.tiles-six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tiles-six .display { min-height: 84px; }
+.tiles-six .display-main { font-size: 18px; }
+@media (max-width: 1100px) { .tiles-six { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .tiles-six { grid-template-columns: 1fr; } }
+
+.toolbar .spacer { flex: 1; }
+.toolbar { padding: 4px 2px 6px; }
+.toolbar-note { color: var(--darker); }
+.app-panel { min-height: 240px; }
+.hint { margin: 6px 0 0; color: var(--darker); }
+.dialog-actions button { min-width: 75px; }
+.status-bar { flex-wrap: wrap; }
+.status-bar-field.rates { flex-shrink: 1; }
+
+@media (max-width: 760px) {
+  .desktop { padding: 4px; }
+  .toolbar-note { display: none; }
+  .status-bar-field.rates { display: none; }
+}
+
+/* ── Elementy formularzy ────────────────────────────────────────── */
+
+/* Przyciski: przywraca wygląd Windows 95 zdjęty przez reset Tailwinda (ta sama specyficzność,
+   późniejsza kolejność); klasy narzędziowe (padding, kolor tekstu) nadal je nadpisują. */
+button {
+  background-color: var(--button-bg);
+  color: var(--button-fg);
+  padding: 3px 10px 6px;
+  min-width: 0;
+}
+button:disabled { opacity: 1; cursor: default; }
+
+/* Aktywny przycisk grupy przełączników (dawniej granatowy chip) = wciśnięty przycisk */
+button.bg-stone-700 {
+  color: #000 !important;
+  background-color: var(--window-bg) !important;
+  background-image: repeating-conic-gradient(var(--lightest) 0 25%, var(--window-bg) 0 50%);
+  background-size: 2px 2px;
+  border-color: var(--darkest) var(--lightest) var(--lightest) var(--darkest);
+  box-shadow: inset 1px 1px 0 var(--dark);
+}
+button.bg-stone-700:disabled { color: var(--dark) !important; }
+
+/* Pola tekstowe, liczbowe, listy, textarea: wklęsłe, białe */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),
+select,
+textarea {
+  background-color: var(--input-bg) !important;
+  color: var(--input-fg);
+  border: 1px solid var(--dark);
+  border-bottom-color: var(--lightest);
+  border-right-color: var(--lightest);
+  box-shadow: inset 1px 1px 0 var(--darkest), inset -1px -1px 0 var(--light);
+  outline: none;
+}
+input:disabled, select:disabled, textarea:disabled {
+  background-color: var(--button-bg) !important;
+  color: var(--dark);
+}
+input::placeholder, textarea::placeholder { color: var(--dark); opacity: 1; }
+
+/* Pole typu radio (win9x/_radios) */
+input[type=radio] {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0 5px 0 0;
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  border-radius: 50% !important;
+  background: var(--input-bg);
+  border: 1px solid var(--dark);
+  border-bottom-color: var(--lightest);
+  border-right-color: var(--lightest);
+  box-shadow: inset 1px 1px 0 var(--darkest), inset -1px -1px 0 var(--light);
+  vertical-align: middle;
+}
+input[type=radio]:checked {
+  background: radial-gradient(circle at center, var(--darkest) 0 2px, var(--input-bg) 2.5px);
+}
+input[type=checkbox], input[type=radio] { cursor: default; }
+label.checkbox { margin: 8px 0 4px; }
+
+/* ── Karty, panele i grupy ──────────────────────────────────────── */
+
+/* Dawne „kartki z perforacją” (kropkowane ramki) → ramki ciągłe */
+.border-dotted { border-style: solid; }
+.border-perf { border-bottom: 1px solid var(--dark); }
+
+/* Karta (dawniej beżowa) = ramka grupująca (group box) jak w BTC Portfolio */
+.bg-\[\#EAE8E0\].border {
+  border: 1px solid var(--dark);
+  border-radius: 0;
+  box-shadow: 1px 1px 0 var(--lightest), inset 1px 1px 0 var(--lightest);
+  padding: 12px !important;
+}
+.bg-\[\#EAE8E0\] h2 { font-size: 12px; font-weight: bold; color: var(--window-fg); }
+.bg-\[\#EAE8E0\] h2 + p { color: var(--darker); }
+
+/* Odstępy zbliżone do BTC (zamiast luźnych 24 px z Tailwinda) */
+.space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 10px !important; }
+.gap-6 { gap: 10px; }
+
+/* Rząd przycisków-przełączników (filtr, zakres, rodzaj wykresu) – jak .range-buttons w BTC */
+.chips { display: inline-flex; flex-wrap: wrap; gap: 2px; }
+.chips > button { min-width: 52px; padding: 3px 8px 5px; font-size: 11px; line-height: 1.3; }
+
+/* ── Wykresy (recharts) w stylu wykresu z BTC Portfolio ───────────── */
+
+/* Wklęsła, biała ramka jak .chart-frame; wysokość wyznacza wykres */
+.chart-frame.chart-auto { height: auto; padding: 8px 4px 4px; }
+.chart-frame .recharts-text,
+.recharts-text { font-family: var(--font-ui); font-size: 11px; fill: #000; }
+.recharts-cartesian-grid line { stroke: #c0c0c0; stroke-dasharray: none; shape-rendering: crispEdges; }
+.recharts-cartesian-axis-line, .recharts-cartesian-axis-tick-line { stroke: #000; shape-rendering: crispEdges; }
+.recharts-line-curve { stroke-linejoin: miter; stroke-linecap: butt; }
+.recharts-bar-rectangle path, .recharts-sector { shape-rendering: crispEdges; }
+.recharts-default-tooltip {
+  background-color: #ffffe1 !important;
+  border: 1px solid #000 !important;
+  border-radius: 0 !important;
+  font-family: var(--font-ui) !important;
+  font-size: 11px !important;
+  color: #000 !important;
+}
+.recharts-brush rect:first-child { fill: #c0c0c0; stroke: #000; }
+.recharts-brush-slide { fill: #000080; fill-opacity: .25; }
+
+/* Wartości statystyk wybranego aktywa – wklęsłe „wyświetlacze” */
+.stat { padding: 4px 8px !important; border-radius: 0; font-family: var(--font-mono); }
+.stat p:first-child { font-family: var(--font-ui); letter-spacing: 0; }
+
+/* Wewnętrzne pola/segmenty (dawniej ciemniejszy beż) = wklęsłe pole */
+:not(button).bg-\[\#E5E3DA\] {
+  border: 1px solid var(--dark);
+  border-bottom-color: var(--lightest);
+  border-right-color: var(--lightest);
+  box-shadow: inset 1px 1px 0 var(--darkest), inset -1px -1px 0 var(--light);
+}
+
+/* Linie podziałów wewnątrz kart */
+.border-t.border-dotted, .border-b.border-dotted { border-color: var(--dark); }
+
+/* Czytelniejsze kolory semantyczne na szarym tle (kontrast ≥ 4,5:1) */
+.text-\[\#2D6A4F\] { color: #005a1e !important; }
+.text-\[\#A83232\] { color: #8b0000 !important; }
+
+/* ── Tabele ─────────────────────────────────────────────────────── */
+
+table { border-collapse: separate; border-spacing: 0; }
+thead th {
+  background: var(--button-bg);
+  border: 1px solid var(--darkest);
+  border-top-color: var(--lightest);
+  border-left-color: var(--lightest);
+  box-shadow: inset -1px -1px 0 var(--dark), inset 1px 1px 0 var(--light);
+  padding: 2px 6px;
+  font-weight: normal;
+  color: var(--window-fg);
+}
+tbody tr:hover { background-color: var(--selection-bg); color: var(--selection-fg); }
+tbody tr:hover * { color: inherit !important; }

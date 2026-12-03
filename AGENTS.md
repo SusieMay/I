@@ -1,6 +1,7 @@
 # Zasady Git i Commitów
 
-1. Po zakończeniu wprowadzania jakichkolwiek zmian w kodzie i przed zakończeniem zadania MUSISZ zaktualizować repozytorium zdalne normalnym commitem i zwykłym pushem.
-2. Nazwa commita musi mieć format `<NAZWA_REPO><NUMER>`. Nazwy repozytoriów: `A`, `B`, `I`, `S`, `F`. Każdy kolejny commit w tym repozytorium otrzymuje kolejny numer, np. `I1`, `I2`, `I3`.
-3. Przed commitowaniem sprawdź ostatnią wiadomość commita. Jeśli nie ma jeszcze numerowanego commita, bieżący commit powinien mieć numer `1`; jeśli ma format `<NAZWA><NUMER>`, zwiększ numer o jeden (np. `I1` → `I2`).
-4. Nie squashuj historii i nie wykonuj force push. Komituj standardowym `git commit -m "I2"`, a następnie `git push personal main`.
+1. Po zakończeniu wprowadzania jakichkolwiek zmian w kodzie i przed zakończeniem zadania, MUSISZ zaktualizować repozytorium zdalne, nadpisując całą dotychczasową historię jednym commitem.
+2. Wiadomość commita (commit message) musi być IDENTYCZNA z nazwą katalogu głównego tego repozytorium (np. `A`, `I`, `S` lub `B`).
+3. Wykonaj w terminalu dokładnie poniższą komendę (nie używaj standardowego `git commit` ani `git push` bez spłaszczenia historii):
+
+git squash-repo

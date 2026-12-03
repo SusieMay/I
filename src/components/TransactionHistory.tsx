@@ -452,7 +452,7 @@ function TransactionHistory({ exchangeRate, eurRate, krwRate = 0.003, assets, on
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>
               <label className="block text-sm font-bold text-stone-600 mb-1.5">Typ transakcji</label>
-              <div className="flex gap-1 bg-[#E5E3DA] rounded-sm p-1 border border-dotted border-stone-400">
+              <div className="chips" role="group" aria-label="Filtr transakcji">
                 <button type="button" onClick={() => setType('buy')}
                   className={`flex-1 px-3 py-2 rounded-sm text-sm font-bold transition-colors ${type === 'buy' ? 'bg-[#2D6A4F] text-[#F4F3ED]' : 'text-stone-500 hover:text-[#33332D]'}`}>
                   ▲ Kupno

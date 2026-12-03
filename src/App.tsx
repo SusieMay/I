@@ -1,42 +1,105 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import Auth from './components/Auth'
 import Dashboard from './components/Dashboard'
+import { IconSprite } from './components/Win95'
 import { supabase } from './lib/supabase'
+import { isRemembered, setRemembered } from './lib/authStorage'
+import { inFrame, reportActivity, requestParentLogout, requestSso } from './lib/sso'
+
+/** Po tylu ms bez aktywności użytkownik jest wylogowywany (chyba że zaznaczył „Zapamiętaj sesję”). */
+const IDLE_MS = 15 * 60 * 1000
+const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
 
 function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
+  const [notice, setNotice] = useState<string | undefined>()
+  const lastActivity = useRef(Date.now())
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
+    let cancelled = false
+    void (async () => {
+      const { data } = await supabase.auth.getSession()
+      let current = data.session
+      if (!current) {
+        // W pulpicie „A” spróbuj zalogować się danymi z jednego logowania.
+        const creds = await requestSso()
+        if (creds) {
+          setRemembered(false)
+          const result = await supabase.auth.signInWithPassword(creds)
+          current = result.data.session
+          if (result.error) {
+            setNotice('Automatyczne logowanie z pulpitu nie powiodło się – zaloguj się kontem inwestycyjnym.')
+          }
+        }
+      }
+      if (cancelled) return
+      setSession(current)
       setLoading(false)
-    })
+    })()
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
       setSession(newSession)
+      if (newSession) setNotice(undefined)
     })
 
-    return () => sub.subscription.unsubscribe()
+    return () => {
+      cancelled = true
+      sub.subscription.unsubscribe()
+    }
   }, [])
 
-  const handleLogout = () => {
-    supabase.auth.signOut()
-  }
+  const signOut = useCallback(async (reason?: string) => {
+    // Wylogowanie zawsze kasuje też „zapamiętanie” – kolejne logowanie wymaga świadomego wyboru.
+    setRemembered(false)
+    setNotice(reason)
+    requestParentLogout() // pulpit wyloguje też pozostałe aplikacje
+    await supabase.auth.signOut()
+  }, [])
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#F4F3ED] flex items-center justify-center">
-        <div className="w-8 h-8 rounded-full border-2 border-stone-400 border-t-transparent animate-spin" />
-      </div>
-    )
-  }
+  // Wylogowanie po bezczynności (tylko dla sesji niezapamiętanych).
+  const signedIn = Boolean(session)
+  useEffect(() => {
+    if (!signedIn) return
+    // W ramce bezczynność liczy pulpit – tu tylko zgłaszamy aktywność.
+    if (inFrame) {
+      const report = () => reportActivity()
+      ACTIVITY_EVENTS.forEach((type) => window.addEventListener(type, report, { passive: true }))
+      return () => ACTIVITY_EVENTS.forEach((type) => window.removeEventListener(type, report))
+    }
+    if (isRemembered()) return
+    lastActivity.current = Date.now()
+    const onActivity = () => {
+      lastActivity.current = Date.now()
+    }
+    ACTIVITY_EVENTS.forEach((type) => window.addEventListener(type, onActivity, { passive: true }))
+    const timer = setInterval(() => {
+      if (Date.now() - lastActivity.current > IDLE_MS) {
+        void signOut('Sesja została zakończona po 15 minutach bezczynności.')
+      }
+    }, 15000)
+    return () => {
+      clearInterval(timer)
+      ACTIVITY_EVENTS.forEach((type) => window.removeEventListener(type, onActivity))
+    }
+  }, [signedIn, signOut])
 
   return (
-    <div className="min-h-screen bg-[#F4F3ED]">
-      {session ? <Dashboard onLogout={handleLogout} /> : <Auth />}
-    </div>
+    <>
+      <IconSprite />
+      {loading ? (
+        <div className="desktop" id="desktop">
+          <div className="boot" role="status" aria-live="polite">
+            Ładowanie…
+          </div>
+        </div>
+      ) : session ? (
+        <Dashboard onLogout={() => signOut()} userEmail={session.user.email ?? null} />
+      ) : (
+        <Auth notice={notice} />
+      )}
+    </>
   )
 }
 

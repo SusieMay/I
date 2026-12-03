@@ -16,7 +16,7 @@ interface Props {
   krwRate?: number
 }
 
-const COLORS = ['#57534E', '#78716C', '#A83232', '#8B6914', '#2D6A4F', '#4A5568', '#92400E', '#5B6B5B', '#6B5B4F', '#7C6F64']
+const COLORS = ['#000080', '#800080', '#008080', '#808000', '#008000', '#800000', '#0000ff', '#808080', '#ff00ff', '#00a0a0']
 
 const plnFmt = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN', maximumFractionDigits: 0 })
 
