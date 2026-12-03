@@ -23,14 +23,25 @@ function App() {
       const { data } = await supabase.auth.getSession()
       let current = data.session
       if (!current) {
-        // W pulpicie „A” spróbuj zalogować się danymi z jednego logowania.
+        // W pulpicie „A” najpierw odtwórz sesję z tokenów; hasło jest fallbackiem.
         const creds = await requestSso()
         if (creds) {
           setRemembered(false)
-          const result = await supabase.auth.signInWithPassword(creds)
-          current = result.data.session
-          if (result.error) {
-            setNotice('Automatyczne logowanie z pulpitu nie powiodło się – zaloguj się kontem inwestycyjnym.')
+          if (creds.accessToken && creds.refreshToken) {
+            const result = await supabase.auth.setSession({
+              access_token: creds.accessToken,
+              refresh_token: creds.refreshToken,
+            })
+            current = result.data.session
+            if (result.error) {
+              setNotice('Automatyczne logowanie z pulpitu nie powiodło się – zaloguj się kontem inwestycyjnym.')
+            }
+          } else if (creds.email && creds.password) {
+            const result = await supabase.auth.signInWithPassword({ email: creds.email, password: creds.password })
+            current = result.data.session
+            if (result.error) {
+              setNotice('Automatyczne logowanie z pulpitu nie powiodło się – zaloguj się kontem inwestycyjnym.')
+            }
           }
         }
       }

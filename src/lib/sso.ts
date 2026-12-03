@@ -9,8 +9,10 @@
 const PARENT_ORIGINS = ['https://susiemay.github.io', 'http://localhost', 'http://127.0.0.1']
 
 export interface SsoCredentials {
-  email: string
-  password: string
+  email?: string
+  password?: string
+  accessToken?: string
+  refreshToken?: string
 }
 
 export const inFrame: boolean = (() => {
@@ -49,8 +51,18 @@ export function requestSso(timeoutMs = 1500): Promise<SsoCredentials | null> {
     }
     const onMessage = (event: MessageEvent) => {
       if (event.source !== window.parent || !parentAllowed(event.origin)) return
-      const data = event.data as { type?: unknown; email?: unknown; password?: unknown } | null
+      const data = event.data as {
+        type?: unknown
+        email?: unknown
+        password?: unknown
+        accessToken?: unknown
+        refreshToken?: unknown
+      } | null
       if (!data || data.type !== 'a-sso') return
+      if (typeof data.accessToken === 'string' && typeof data.refreshToken === 'string') {
+        done({ accessToken: data.accessToken, refreshToken: data.refreshToken })
+        return
+      }
       const ok = typeof data.email === 'string' && typeof data.password === 'string' && data.email && data.password
       done(ok ? { email: data.email as string, password: data.password as string } : null)
     }
